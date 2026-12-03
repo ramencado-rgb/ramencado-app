@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#14513F">
+  <title>Ramencado App</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-512.png">
+  <style>
+    html, body { margin: 0; height: 100%; background: #F6F3EE; }
+    iframe { border: 0; width: 100%; height: 100%; display: block; }
+  </style>
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script>
+    var APP_URL = "https://script.google.com/macros/s/AKfycbwtHgJEmLZVeDL4z4h6hio-z8CsURlUpp6MWGzQe0lu9SKx6HjSjJd_MbhfSpEAJ1Fz-w/exec";
+    var ONESIGNAL_APP_ID = "010d669f-e4f4-4a59-a3b2-f218bd6d9b54";
+    var SAFARI_WEB_ID = "";   // optional: OneSignal -> Settings -> Push & In-App -> Safari Web ID
+
+    // Die Seite liegt in einem Unterordner (GitHub Pages: /Repo-Name/). Der Service Worker muss dort liegen.
+    var BASE = location.pathname.replace(/[^\/]*$/, "");
+
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    OneSignalDeferred.push(async function (OneSignal) {
+      var cfg = {
+        appId: ONESIGNAL_APP_ID,
+        notifyButton: { enable: true },
+        serviceWorkerPath: BASE.replace(/^\//, "") + "OneSignalSDKWorker.js",
+        serviceWorkerParam: { scope: BASE }
+      };
+      if (SAFARI_WEB_ID) cfg.safari_web_id = SAFARI_WEB_ID;
+      await OneSignal.init(cfg);
+      // Mitarbeiter-ID aus der App (iframe) -> Gerät dem Nutzer zuordnen
+      window.addEventListener("message", function (e) {
+        if (!e.data || e.data.type !== "rc-user") return;
+        if (e.data.id != null) OneSignal.login(String(e.data.id)); else OneSignal.logout();
+      });
+    });
+
+    // Anmeldung merken: Die App im iframe verliert ihren Speicher auf dem Handy oft nach Stunden.
+    // Diese Seite merkt sich den Schlüssel und gibt ihn beim Start als ?k=... an die App zurück.
+    window.addEventListener("message", function (e) {
+      if (!e.data || e.data.type !== "rc-token") return;
+      var h = ""; try { h = new URL(e.origin).hostname; } catch (x) {}
+      if (e.origin !== "null" && !/(^|\.)(googleusercontent\.com|google\.com)$/.test(h)) return;
+      try { if (e.data.token) localStorage.setItem("rc_k", String(e.data.token)); else localStorage.removeItem("rc_k"); } catch (x) {}
+    });
+
+    window.addEventListener("DOMContentLoaded", function () {
+      var q = location.search || "";
+      if (!/[?&]k=/.test(q)) {
+        try { var k = localStorage.getItem("rc_k"); if (k) q += (q ? "&" : "?") + "k=" + encodeURIComponent(k); } catch (x) {}
+      }
+      document.getElementById("app").src = APP_URL + q;
+    });
+  </script>
+</head>
+<body>
+  <iframe id="app" allow="autoplay; clipboard-write" title="Ramencado App"></iframe>
+</body>
+</html>
